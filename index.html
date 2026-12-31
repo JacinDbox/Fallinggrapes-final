@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>twelve grapes for christmas</title>
+  <style>
+    :root {
+      --cream: #fafaf7;
+      --ink: #2b3523;
+      --sage: #a7c796;
+      --sage-hover: #96ba83;
+      --sage-text: #27371d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: "Quicksand", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--cream);
+    }
+
+    #webcam {
+      position: fixed;
+      top: -9999px;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #gameCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Soft dreamy white edge vignette matching the video */
+    #vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      box-shadow:
+        inset 0 0 36px 14px rgba(255, 255, 255, 0.88),
+        inset 0 0 90px 24px rgba(255, 255, 255, 0.42);
+    }
+
+    /* Top grape-vine border SVG (stays visible on cover, play, and end screens) */
+    #vineBorder {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: clamp(72px, 14vh, 130px);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* Top "make a wish" text during gameplay */
+    #wishHeader {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 16;
+      font-size: clamp(20px, 4.6vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-shadow: 0 2px 12px rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+
+    #wishHeader.visible {
+      opacity: 1;
+    }
+
+    /* Big white 3 - 2 - 1 countdown */
+    #countdownText {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(120px, 34vw, 220px);
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 10px 35px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+
+    #countdownText.pop {
+      animation: countPop 0.95s ease-out;
+    }
+
+    @keyframes countPop {
+      0%   { transform: scale(0.7); opacity: 0; }
+      20%  { transform: scale(1.06); opacity: 1; }
+      80%  { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.2; }
+    }
+
+    /* Brief gentle toast when hitting a Pokémon */
+    #oopsToast {
+      position: absolute;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      background: rgba(255, 250, 248, 0.92);
+      color: #9f2d2d;
+      border: 1px solid rgba(217, 119, 119, 0.4);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    #oopsToast.show {
+      opacity: 1;
+    }
+
+    /* Cover Screen (matches 00:03 of video) */
+    #coverScreen {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f6f8f2 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.35s ease;
+    }
+
+    #coverScreen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #coverBunchCanvas {
+      width: clamp(190px, 44vw, 290px);
+      height: clamp(210px, 48vw, 315px);
+      margin-bottom: 10px;
+    }
+
+    .cover-title {
+      margin: 0 0 18px;
+      font-size: clamp(24px, 6vw, 40px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .cover-hint {
+      margin: 12px 0 0;
+      font-size: 13px;
+      color: #6b7662;
+      max-width: 300px;
+      line-height: 1.4;
+      min-height: 18px;
+    }
+
+    .cover-hint.error {
+      color: #b91c1c;
+    }
+
+    .sage-btn {
+      border: none;
+      border-radius: 999px;
+      background: var(--sage);
+      color: var(--sage-text);
+      font-family: inherit;
+      font-size: clamp(15px, 3.8vw, 18px);
+      font-weight: 700;
+      padding: 12px 30px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(114, 152, 92, 0.28);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .sage-btn:hover {
+      background: var(--sage-hover);
+    }
+
+    .sage-btn:active {
+      transform: scale(0.96);
+    }
+
+    .sage-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    /* End Screen Card (matches 00:15 of video) */
+    #endOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #endOverlay.visible {
+      display: flex;
+    }
+
+    .end-card {
+      width: min(86vw, 310px);
+      background: rgba(252, 253, 249, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 28px 24px 24px;
+      text-align: center;
+      box-shadow: 0 18px 45px rgba(25, 40, 18, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      animation: cardIn 0.35s ease-out;
+    }
+
+    @keyframes cardIn {
+      from { transform: scale(0.9); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    .end-title {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 7vw, 34px);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .end-note {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: #5c6a51;
+    }
+
+    .end-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .end-actions .sage-btn {
+      width: 190px;
+      padding: 10px 20px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="gameCanvas"></canvas>
+    <div id="vignette"></div>
+
+    <!-- Decorative grapevine leaves framing the top corners -->
+    <svg id="vineBorder" viewBox="0 0 1200 140" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="leafLight" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#9ad15e" />
+          <stop offset="100%" stop-color="#5d9433" />
+        </linearGradient>
+        <linearGradient id="leafDark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#7eb946" />
+          <stop offset="100%" stop-color="#417221" />
+        </linearGradient>
+      </defs>
+      <!-- Left vine -->
+      <path d="M-10,16 Q170,28 360,8" fill="none" stroke="#5c8a32" stroke-width="4" stroke-linecap="round" />
+      <g fill="url(#leafDark)">
+        <path d="M18,4 C60,8 78,42 46,66 C14,72 -4,44 18,4 Z" />
+        <path d="M130,10 C172,18 188,54 152,72 C122,70 108,38 130,10 Z" />
+        <path d="M250,4 C284,14 294,42 264,54 C240,50 232,26 250,4 Z" />
+      </g>
+      <g fill="url(#leafLight)">
+        <path d="M72,-2 C114,4 134,38 102,60 C72,62 56,30 72,-2 Z" />
+        <path d="M192,2 C230,10 244,40 214,58 C186,58 176,30 192,2 Z" />
+        <path d="M312,-4 C344,4 356,28 332,40 C310,38 302,16 312,-4 Z" />
+      </g>
+      <!-- Right vine -->
+      <path d="M1210,16 Q1030,28 840,8" fill="none" stroke="#5c8a32" stroke-width="4" stroke-linecap="round" />
+      <g fill="url(#leafDark)">
+        <path d="M1182,4 C1140,8 1122,42 1154,66 C1186,72 1204,44 1182,4 Z" />
+        <path d="M1070,10 C1028,18 1012,54 1048,72 C1078,70 1092,38 1070,10 Z" />
+        <path d="M950,4 C916,14 906,42 936,54 C960,50 968,26 950,4 Z" />
+      </g>
+      <g fill="url(#leafLight)">
+        <path d="M1128,-2 C1086,4 1066,38 1098,60 C1128,62 1144,30 1128,-2 Z" />
+        <path d="M1008,2 C970,10 956,40 986,58 C1014,58 1024,30 1008,2 Z" />
+        <path d="M888,-4 C856,4 844,28 868,40 C890,38 898,16 888,-4 Z" />
+      </g>
+    </svg>
+
+    <div id="wishHeader">make a wish</div>
+    <div id="countdownText">3</div>
+    <div id="oopsToast">oops! avoid the pokémon!</div>
+
+    <!-- Cover Screen -->
+    <div id="coverScreen">
+      <canvas id="coverBunchCanvas"></canvas>
+      <h1 class="cover-title">twelve grapes for christmas</h1>
+      <button class="sage-btn" id="makeWishBtn">make a wish</button>
+      <p class="cover-hint" id="coverStatus">open your mouth to eat 12 green grapes — and dodge the pokémon!</p>
+    </div>
+
+    <!-- End Screen -->
+    <div id="endOverlay">
+      <div class="end-card">
+        <h2 class="end-title">merry<br />christmas!</h2>
+        <p class="end-note" id="endNote">all 12 wishes made ✨</p>
+        <div class="end-actions">
+          <button class="sage-btn" id="eatMoreBtn">eat twelve more</button>
+          <button class="sage-btn" id="backCoverBtn">back to cover</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // Exact 7 filenames from your "Before 2027 starts" Google Drive folder
+    const POKEMON_FILES = [
+      "2024F490-5844-4A1E-83EB-0443FD06798B.jpeg",
+      "AC5C5A19-0240-4236-AEAD-4B4D06386355.jpeg",
+      "DF9F4F5F-B27A-4975-A2EA-0BA93D01DBDE.jpeg",
+      "9F150284-836F-4A7C-97E4-455A3F311838.jpeg",
+      "6367BB4E-6F29-44BF-98A3-6C0E2EA9946C.jpeg",
+      "75ED68E2-2DD1-4581-AC1E-CDBC3D435739.jpeg",
+      "13A4F045-D948-4078-9070-F30A4C3D91BD.jpeg"
+    ];
+
+    const MP_VERSION = "0.10.14";
+    const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task";
+    const TOTAL_GRAPES = 12;
+
+    // 12-grape cluster layout (2 + 4 + 3 + 2 + 1 = 12 grapes, removed bottom-to-top as you eat)
+    const BUNCH_LAYOUT = [
+      // Top row (2)
+      { col: -0.58, row: 0.0 },
+      { col:  0.58, row: 0.0 },
+      // Second row (4)
+      { col: -1.45, row: 0.85 },
+      { col: -0.48, row: 0.85 },
+      { col:  0.48, row: 0.85 },
+      { col:  1.45, row: 0.85 },
+      // Third row (3)
+      { col: -0.98, row: 1.72 },
+      { col:  0.00, row: 1.72 },
+      { col:  0.98, row: 1.72 },
+      // Fourth row (2)
+      { col: -0.50, row: 2.58 },
+      { col:  0.50, row: 2.58 },
+      // Bottom tip (1)
+      { col:  0.00, row: 3.42 }
+    ];
+
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const coverScreen = document.getElementById("coverScreen");
+    const coverBunchCanvas = document.getElementById("coverBunchCanvas");
+    const makeWishBtn = document.getElementById("makeWishBtn");
+    const coverStatus = document.getElementById("coverStatus");
+
+    const wishHeader = document.getElementById("wishHeader");
+    const countdownText = document.getElementById("countdownText");
+    const oopsToast = document.getElementById("oopsToast");
+
+    const endOverlay = document.getElementById("endOverlay");
+    const endNote = document.getElementById("endNote");
+    const eatMoreBtn = document.getElementById("eatMoreBtn");
+    const backCoverBtn = document.getElementById("backCoverBtn");
+
+    // App phases: "cover" | "countdown" | "playing" | "finished"
+    let phase = "cover";
+    let grapesRemaining = TOTAL_GRAPES;
+    let pokemonHits = 0;
+
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+
+    // Face Tracking (invisible — NO on-screen indicator)
+    let faceLandmarker = null;
+    let lastVideoTime = -1;
+    let lastDetectTs = 0;
+    let mouth = { x: 0, y: 0, radius: 36, open: false, visible: false };
+    let dodgeZone = { x: 0, y: 0, radius: 34, visible: false };
+
+    // Entities & Effects
+    let grapes = [];
+    let particles = [];
+    let bokehOrbs = [];
+    let pokemonSprites = [];
+    let pokemonActors = [];
+    let spriteCycleIdx = 0;
+
+    let grapeSpawnTimer = 0;
+    let hitCooldown = 0;
+    let shakeTimer = 0;
+    let toastTimer = null;
+    let countdownTimers = [];
+    let lastFrameTime = performance.now();
+
+    // Soft synthesized sounds
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playPopSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(480, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.11);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    function playBonkSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.18);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    }
+
+    function playFinishChime() {
+      if (!audioCtx) return;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const now = audioCtx.currentTime + i * 0.085;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      });
+    }
+
+    // Draw one glossy translucent green grape berry
+    function drawGreenGrape(targetCtx, x, y, r) {
+      targetCtx.save();
+      targetCtx.translate(x, y);
+
+      const grad = targetCtx.createRadialGradient(-r * 0.28, -r * 0.32, r * 0.1, 0, 0, r);
+      grad.addColorStop(0, "#effcd4");
+      grad.addColorStop(0.42, "#c6e98c");
+      grad.addColorStop(0.82, "#97ca5b");
+      grad.addColorStop(1, "#74a942");
+
+      targetCtx.fillStyle = grad;
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, 0, r * 0.94, r * 1.03, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      // Subtle rim light
+      targetCtx.strokeStyle = "rgba(110, 158, 60, 0.35)";
+      targetCtx.lineWidth = Math.max(1, r * 0.06);
+      targetCtx.stroke();
+
+      // Glossy highlight
+      targetCtx.fillStyle = "rgba(255, 255, 255, 0.58)";
+      targetCtx.beginPath();
+      targetCtx.ellipse(-r * 0.3, -r * 0.34, r * 0.24, r * 0.36, -0.45, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.restore();
+    }
+
+    // Draw the 12-grape bunch (showing `count` remaining grapes + stem & leaves)
+    function drawGrapeBunch(targetCtx, cx, topY, grapeR, count) {
+      targetCtx.save();
+      targetCtx.translate(cx, topY);
+
+      // Branch & leaves behind the grapes
+      targetCtx.strokeStyle = "#6c8f43";
+      targetCtx.lineWidth = Math.max(2, grapeR * 0.17);
+      targetCtx.lineCap = "round";
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -grapeR * 1.55);
+      targetCtx.quadraticCurveTo(grapeR * 0.15, -grapeR * 0.8, 0, 0);
+      targetCtx.stroke();
+
+      // Tiny vine branches visible when grapes are eaten
+      targetCtx.lineWidth = Math.max(1.5, grapeR * 0.11);
+      targetCtx.strokeStyle = "#7a9e51";
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -grapeR * 0.3);
+      targetCtx.lineTo(-grapeR * 1.2, grapeR * 0.8);
+      targetCtx.moveTo(0, -grapeR * 0.3);
+      targetCtx.lineTo(grapeR * 1.2, grapeR * 0.8);
+      targetCtx.moveTo(0, 0);
+      targetCtx.lineTo(0, grapeR * 2.2);
+      targetCtx.stroke();
+
+      // Left & right top leaves
+      const drawLeaf = (sign) => {
+        targetCtx.save();
+        targetCtx.translate(sign * grapeR * 0.2, -grapeR * 0.95);
+        targetCtx.rotate(sign * 0.45);
+        const lg = targetCtx.createLinearGradient(0, -grapeR, sign * grapeR * 1.7, grapeR * 0.4);
+        lg.addColorStop(0, "#a7d66b");
+        lg.addColorStop(1, "#6b9c3e");
+        targetCtx.fillStyle = lg;
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, 0);
+        targetCtx.quadraticCurveTo(sign * grapeR * 1.1, -grapeR * 1.0, sign * grapeR * 1.9, -grapeR * 0.15);
+        targetCtx.quadraticCurveTo(sign * grapeR * 1.0, grapeR * 0.55, 0, 0);
+        targetCtx.fill();
+        targetCtx.restore();
+      };
+      drawLeaf(-1);
+      drawLeaf(1);
+
+      // Draw remaining grapes (0 .. count-1)
+      const spacingX = grapeR * 1.68;
+      const spacingY = grapeR * 1.56;
+      for (let i = 0; i < Math.min(count, BUNCH_LAYOUT.length); i++) {
+        const pos = BUNCH_LAYOUT[i];
+        drawGreenGrape(targetCtx, pos.col * spacingX, pos.row * spacingY, grapeR);
+      }
+
+      targetCtx.restore();
+    }
+
+    // Draw big crisp grape bunch on the cover screen
+    function renderCoverBunch() {
+      const rect = coverBunchCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(200, Math.round(rect.width || 240));
+      const h = Math.max(220, Math.round(rect.height || 260));
+      coverBunchCanvas.width = w * dpr;
+      coverBunchCanvas.height = h * dpr;
+      const cctx = coverBunchCanvas.getContext("2d");
+      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cctx.clearRect(0, 0, w, h);
+
+      const grapeR = Math.min(w / 7.2, h / 8.2);
+      drawGrapeBunch(cctx, w / 2, grapeR * 2.1, grapeR, TOTAL_GRAPES);
+    }
+
+    // Resize main canvas for mobile + laptop + Retina
+    function resizeAll() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderCoverBunch();
+    }
+    window.addEventListener("resize", resizeAll);
+    resizeAll();
+
+    // Dreamy floating soft green bokeh circles (like in the video)
+    function initBokeh() {
+      bokehOrbs = [];
+      for (let i = 0; i < 11; i++) {
+        bokehOrbs.push({
+          x: Math.random() * viewW,
+          y: Math.random() * viewH,
+          r: 18 + Math.random() * 34,
+          vx: (Math.random() - 0.5) * 18,
+          vy: (Math.random() - 0.5) * 16,
+          alpha: 0.14 + Math.random() * 0.22,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    initBokeh();
+
+    // Build Pokémon sprite with automatic outer-white background removal
+    function buildPokemonSprite(img) {
+      const maxDim = 180;
+      const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+      const off = document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext("2d", { willReadFrequently: true });
+      octx.drawImage(img, 0, 0, w, h);
+
+      let hasCutout = false;
+      try {
+        const imgData = octx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        const isNearWhite = (idx) => {
+          const i = idx * 4;
+          return data[i] > 232 && data[i + 1] > 232 && data[i + 2] > 232;
+        };
+
+        const corners = [0, w - 1, (h - 1) * w, h * w - 1];
+        if (corners.filter(isNearWhite).length >= 3) {
+          const visited = new Uint8Array(w * h);
+          const queue = new Int32Array(w * h);
+          let head = 0;
+          let tail = 0;
+
+          for (const c of corners) {
+            if (isNearWhite(c) && !visited[c]) {
+              visited[c] = 1;
+              queue[tail++] = c;
+            }
+          }
+
+          while (head < tail) {
+            const cur = queue[head++];
+            data[cur * 4 + 3] = 0;
+            const cx = cur % w;
+            const cy = (cur - cx) / w;
+
+            if (cx > 0 && !visited[cur - 1] && isNearWhite(cur - 1)) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+            if (cx < w - 1 && !visited[cur + 1] && isNearWhite(cur + 1)) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+            if (cy > 0 && !visited[cur - w] && isNearWhite(cur - w)) { visited[cur - w] = 1; queue[tail++] = cur - w; }
+            if (cy < h - 1 && !visited[cur + w] && isNearWhite(cur + w)) { visited[cur + w] = 1; queue[tail++] = cur + w; }
+          }
+
+          octx.putImageData(imgData, 0, 0);
+          hasCutout = true;
+        }
+      } catch {
+        hasCutout = false;
+      }
+
+      return { sprite: off, w, h, hasCutout };
+    }
+
+    function loadImageWithFallback(filename) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => {
+          const fallback = new Image();
+          fallback.onload = () => resolve(fallback);
+          fallback.onerror = () => resolve(null);
+          fallback.src = `./${encodeURIComponent(filename)}`;
+        };
+        img.src = `./pokemon/${encodeURIComponent(filename)}`;
+      });
+    }
+
+    async function preloadPokemonSprites() {
+      if (pokemonSprites.length > 0) return;
+      const imgs = await Promise.all(POKEMON_FILES.map(loadImageWithFallback));
+      pokemonSprites = imgs.filter(Boolean).map(buildPokemonSprite);
+    }
+
+    function nextPokemonSprite() {
+      const s = pokemonSprites[spriteCycleIdx % pokemonSprites.length];
+      spriteCycleIdx++;
+      return s;
+    }
+
+    // Pick an X coordinate that avoids spawning right on top of a falling grape
+    function pickSafeX(margin) {
+      let bestX = margin + Math.random() * Math.max(10, viewW - margin * 2);
+      for (let tries = 0; tries < 6; tries++) {
+        const candidate = margin + Math.random() * Math.max(10, viewW - margin * 2);
+        const tooCloseToGrape = grapes.some((g) => g.y < viewH * 0.45 && Math.abs(g.x - candidate) < 90);
+        if (!tooCloseToGrape) {
+          bestX = candidate;
+          break;
+        }
+      }
+      return bestX;
+    }
+
+    // Create Pokémon that walk around AND walk down the screen (hazards to avoid)
+    function spawnPokemonActors() {
+      pokemonActors = [];
+      if (pokemonSprites.length === 0) return;
+
+      const size = Math.max(58, Math.min(viewW * 0.145, 86));
+
+      // 3 Pokémon walking zig-zag DOWN the screen (she must avoid these!)
+      for (let i = 0; i < 3; i++) {
+        const s = nextPokemonSprite();
+        pokemonActors.push({
+          ...s,
+          mode: "descend",
+          size,
+          x: pickSafeX(size * 0.6),
+          y: -size - i * (viewH * 0.36),
+          vx: (i % 2 === 0 ? 1 : -1) * (42 + Math.random() * 42),
+          vy: (viewH * 0.15) + Math.random() * (viewH * 0.08),
+          phase: Math.random() * Math.PI * 2,
+          bounced: false
+        });
+      }
+
+      // 2 Pokémon roaming across the screen (walking left/right and drifting gently)
+      for (let i = 0; i < 2; i++) {
+        const s = nextPokemonSprite();
+        const dir = i % 2 === 0 ? 1 : -1;
+        pokemonActors.push({
+          ...s,
+          mode: "roam",
+          size: size * 0.94,
+          x: dir > 0 ? -size : viewW + size,
+          y: viewH * (0.58 + i * 0.22),
+          baseY: viewH * (0.58 + i * 0.22),
+          vx: dir * (50 + Math.random() * 38),
+          vy: 0,
+          phase: Math.random() * Math.PI * 2,
+          bounced: false
+        });
+      }
+    }
+
+    function recyclePokemon(p) {
+      const s = nextPokemonSprite();
+      p.sprite = s.sprite;
+      p.w = s.w;
+      p.h = s.h;
+      p.hasCutout = s.hasCutout;
+      p.bounced = false;
+
+      if (p.mode === "descend") {
+        p.x = pickSafeX(p.size * 0.6);
+        p.y = -p.size - Math.random() * 140;
+        p.vx = (Math.random() < 0.5 ? -1 : 1) * (42 + Math.random() * 46);
+        p.vy = (viewH * 0.15) + Math.random() * (viewH * 0.09);
+      } else {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        p.x = dir > 0 ? -p.size : viewW + p.size;
+        p.baseY = viewH * (0.48 + Math.random() * 0.38);
+        p.y = p.baseY;
+        p.vx = dir * (48 + Math.random() * 42);
+        p.vy = 0;
+      }
+    }
+
+    // Sparkle burst when catching a grape (golden-green droplets like in the video)
+    function spawnGrapeBurst(x, y) {
+      const colors = ["#d8f68c", "#f3e97d", "#a6da62", "#ffffff", "#c8e97b"];
+      for (let i = 0; i < 24; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 75 + Math.random() * 220;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 35,
+          r: 2.5 + Math.random() * 4.2,
+          color: colors[i % colors.length],
+          alpha: 1,
+          decay: 1.6 + Math.random() * 0.9
+        });
+      }
+    }
+
+    function spawnBonkBurst(x, y) {
+      const colors = ["#fda4af", "#fb7185", "#ffffff", "#fde047"];
+      for (let i = 0; i < 16; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 70 + Math.random() * 170;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 3 + Math.random() * 3.5,
+          color: colors[i % colors.length],
+          alpha: 1,
+          decay: 2.0
+        });
+      }
+    }
+
+    function showOopsToast(msg) {
+      oopsToast.textContent = msg;
+      oopsToast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => oopsToast.classList.remove("show"), 1300);
+    }
+
+    // Spawn a single glossy green grape falling from near the top bunch / upper area
+    function spawnFallingGrape() {
+      const r = Math.max(20, Math.min(viewW, viewH) * 0.044);
+      const spread = Math.min(viewW * 0.34, 210);
+      let x = viewW / 2 + (Math.random() * 2 - 1) * spread;
+      x = Math.max(r + 24, Math.min(viewW - r - 24, x));
+
+      grapes.push({
+        x,
+        y: Math.min(viewH * 0.16, 110),
+        r,
+        vy: (viewH * 0.30) + Math.random() * (viewH * 0.14),
+        swayAmp: 10 + Math.random() * 14,
+        swayFreq: 1.6 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Camera + MediaPipe FaceLandmarker setup
+    async function initCamera() {
+      if (video.srcObject) return;
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      video.srcObject = stream;
+      await new Promise((resolve) => {
+        if (video.readyState >= 2) return resolve();
+        video.onloadedmetadata = () => resolve();
+      });
+      await video.play();
+    }
+
+    async function initFaceTracker() {
+      if (faceLandmarker) return;
+      const mp = await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`);
+      const visionPkg = mp.FaceLandmarker ? mp : mp.default;
+      const { FaceLandmarker, FilesetResolver } = visionPkg;
+
+      const fileset = await FilesetResolver.forVisionTasks(
+        `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`
+      );
+
+      try {
+        faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+          outputFaceBlendshapes: true,
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+      } catch {
+        faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
+          outputFaceBlendshapes: true,
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+      }
+    }
+
+    function getVideoCoverRect() {
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const scale = Math.max(viewW / vw, viewH / vh);
+      const drawW = vw * scale;
+      const drawH = vh * scale;
+      return {
+        drawW,
+        drawH,
+        offsetX: (viewW - drawW) / 2,
+        offsetY: (viewH - drawH) / 2
+      };
+    }
+
+    function clearCountdownTimers() {
+      countdownTimers.forEach(clearTimeout);
+      countdownTimers = [];
+    }
+
+    // Start 3 -> 2 -> 1 countdown, then launch gameplay
+    function startCountdownAndPlay() {
+      clearCountdownTimers();
+      phase = "countdown";
+      grapesRemaining = TOTAL_GRAPES;
+      pokemonHits = 0;
+      grapes = [];
+      particles = [];
+      pokemonActors = [];
+      grapeSpawnTimer = 0.25;
+      hitCooldown = 0;
+
+      coverScreen.classList.add("hidden");
+      endOverlay.classList.remove("visible");
+      wishHeader.classList.remove("visible");
+      oopsToast.classList.remove("show");
+
+      const showNumber = (n) => {
+        countdownText.style.display = "flex";
+        countdownText.textContent = String(n);
+        countdownText.classList.remove("pop");
+        void countdownText.offsetWidth;
+        countdownText.classList.add("pop");
+      };
+
+      showNumber(3);
+      countdownTimers.push(setTimeout(() => showNumber(2), 1000));
+      countdownTimers.push(setTimeout(() => showNumber(1), 2000));
+      countdownTimers.push(setTimeout(() => {
+        countdownText.style.display = "none";
+        phase = "playing";
+        wishHeader.classList.add("visible");
+        spawnPokemonActors();
+        spawnFallingGrape();
+      }, 3000));
+    }
+
+    function finishGame() {
+      phase = "finished";
+      grapes = [];
+      pokemonActors = [];
+      playFinishChime();
+      endNote.textContent = pokemonHits === 0
+        ? "all 12 wishes made — dodged every pokémon ✨"
+        : `all 12 wishes made ✨ (bonked ${pokemonHits} pokémon)`;
+      endOverlay.classList.add("visible");
+    }
+
+    function drawPokemonActor(p) {
+      const waddleHop = Math.abs(Math.sin(p.phase)) * 6;
+      const tilt = Math.sin(p.phase) * 0.11;
+      const drawScale = p.size / Math.max(p.w, p.h);
+      const dw = p.w * drawScale;
+      const dh = p.h * drawScale;
+
+      ctx.save();
+      ctx.translate(p.x, p.y - waddleHop);
+      ctx.rotate(tilt);
+      if (p.vx < 0) ctx.scale(-1, 1);
+
+      if (p.hasCutout) {
+        ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
+        ctx.shadowBlur = 10;
+        ctx.drawImage(p.sprite, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        const r = p.size * 0.46;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.save();
+        ctx.clip();
+        const cover = Math.max((r * 2) / p.w, (r * 2) / p.h);
+        ctx.drawImage(p.sprite, -(p.w * cover) / 2, -(p.h * cover) / 2, p.w * cover, p.h * cover);
+        ctx.restore();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Main Render & Update Loop
+    function renderLoop(now) {
+      requestAnimationFrame(renderLoop);
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+
+      if (phase === "cover") return;
+
+      ctx.save();
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      // Gentle camera shake on Pokémon bonk
+      if (shakeTimer > 0) {
+        shakeTimer = Math.max(0, shakeTimer - dt);
+        const mag = shakeTimer * 24;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      // 1. Mirrored live camera
+      const cover = getVideoCoverRect();
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        ctx.save();
+        ctx.translate(viewW, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, cover.offsetX, cover.offsetY, cover.drawW, cover.drawH);
+        ctx.restore();
+
+        // 2. Invisible face & mouth tracking (no indicator drawn!)
+        if (faceLandmarker && video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+          const ts = now > lastDetectTs ? now : lastDetectTs + 1;
+          lastDetectTs = ts;
+
+          const result = faceLandmarker.detectForVideo(video, ts);
+          if (result.faceLandmarks && result.faceLandmarks.length > 0) {
+            const lm = result.faceLandmarks[0];
+            const lipTop = lm[13];
+            const lipBottom = lm[14];
+            const mouthLeft = lm[61];
+            const mouthRight = lm[291];
+            const noseTip = lm[1];
+
+            const topX = cover.offsetX + (1 - lipTop.x) * cover.drawW;
+            const topY = cover.offsetY + lipTop.y * cover.drawH;
+            const botX = cover.offsetX + (1 - lipBottom.x) * cover.drawW;
+            const botY = cover.offsetY + lipBottom.y * cover.drawH;
+            const noseX = cover.offsetX + (1 - noseTip.x) * cover.drawW;
+            const noseY = cover.offsetY + noseTip.y * cover.drawH;
+
+            const lipGapPx = Math.hypot(botX - topX, botY - topY);
+            const mouthWidthPx = Math.hypot(
+              (mouthRight.x - mouthLeft.x) * cover.drawW,
+              (mouthRight.y - mouthLeft.y) * cover.drawH
+            );
+
+            let jawOpenScore = 0;
+            if (result.faceBlendshapes && result.faceBlendshapes.length > 0) {
+              const jaw = result.faceBlendshapes[0].categories.find((c) => c.categoryName === "jawOpen");
+              if (jaw) jawOpenScore = jaw.score;
+            }
+
+            const openRatio = mouthWidthPx > 0 ? lipGapPx / mouthWidthPx : 0;
+            mouth.x = (topX + botX) / 2;
+            mouth.y = (topY + botY) / 2;
+            mouth.radius = Math.max(mouthWidthPx * 0.58, 32);
+            mouth.open = jawOpenScore > 0.18 || openRatio > 0.22;
+            mouth.visible = true;
+
+            // Fair center-of-face dodge hitbox for avoiding Pokémon
+            dodgeZone.x = (mouth.x + noseX) / 2;
+            dodgeZone.y = (mouth.y + noseY) / 2;
+            dodgeZone.radius = Math.max(mouthWidthPx * 0.55, 28);
+            dodgeZone.visible = true;
+          } else {
+            mouth.visible = false;
+            dodgeZone.visible = false;
+          }
+        }
+      }
+
+      // 3. Soft dreamy bokeh orbs floating over the camera (like the video)
+      if (phase === "playing" || phase === "finished") {
+        for (const b of bokehOrbs) {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.phase += dt * 1.2;
+          if (b.x < -b.r) b.x = viewW + b.r;
+          if (b.x > viewW + b.r) b.x = -b.r;
+          if (b.y < -b.r) b.y = viewH + b.r;
+          if (b.y > viewH + b.r) b.y = -b.r;
+
+          const grad = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r);
+          grad.addColorStop(0, `rgba(180, 224, 118, ${b.alpha})`);
+          grad.addColorStop(0.65, `rgba(164, 212, 102, ${b.alpha * 0.55})`);
+          grad.addColorStop(1, "rgba(164, 212, 102, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 4. Top center 12-grape bunch counter (shrinks grape-by-grape as you eat!)
+      const bunchGrapeR = Math.max(9, Math.min(viewW * 0.022, 14));
+      const bunchTopY = phase === "countdown"
+        ? Math.max(46, viewH * 0.08)
+        : Math.max(76, viewH * 0.105);
+      drawGrapeBunch(ctx, viewW / 2, bunchTopY, bunchGrapeR, grapesRemaining);
+
+      // 5. Gameplay updates (falling green grapes + walking/descending Pokémon)
+      if (phase === "playing") {
+        if (hitCooldown > 0) hitCooldown = Math.max(0, hitCooldown - dt);
+
+        // Keep 1–2 grapes falling nicely at a time
+        grapeSpawnTimer -= dt;
+        if (grapeSpawnTimer <= 0 && grapes.length < 2 && grapesRemaining > 0) {
+          spawnFallingGrape();
+          grapeSpawnTimer = 1.05 + Math.random() * 0.45;
+        }
+
+        // Update & draw grapes
+        for (let i = grapes.length - 1; i >= 0; i--) {
+          const g = grapes[i];
+          g.y += g.vy * dt;
+          g.x += Math.sin(now * 0.001 * g.swayFreq + g.phase) * g.swayAmp * dt;
+
+          // Catch check (no visible indicator — just open your mouth!)
+          if (mouth.visible && mouth.open) {
+            const d = Math.hypot(g.x - mouth.x, g.y - mouth.y);
+            if (d < mouth.radius + g.r * 0.85) {
+              grapes.splice(i, 1);
+              grapesRemaining = Math.max(0, grapesRemaining - 1);
+              spawnGrapeBurst(mouth.x, mouth.y);
+              playPopSound();
+
+              if (grapesRemaining === 0) {
+                finishGame();
+                break;
+              }
+              continue;
+            }
+          }
+
+          if (g.y > viewH + g.r + 30) {
+            grapes.splice(i, 1);
+            continue;
+          }
+
+          drawGreenGrape(ctx, g.x, g.y, g.r);
+        }
+
+        // Update & draw Pokémon walking around and down the screen
+        if (phase === "playing") {
+          for (const p of pokemonActors) {
+            p.phase += dt * 7.5;
+            p.x += p.vx * dt;
+
+            if (p.mode === "descend") {
+              p.y += p.vy * dt;
+              const half = p.size * 0.48;
+              if (p.x < half) { p.x = half; p.vx = Math.abs(p.vx); }
+              if (p.x > viewW - half) { p.x = viewW - half; p.vx = -Math.abs(p.vx); }
+
+              if (p.y > viewH + p.size) {
+                recyclePokemon(p);
+                continue;
+              }
+            } else {
+              // Roaming Pokémon walks across with a gentle vertical wave
+              p.y = p.baseY + Math.sin(p.phase * 0.35) * 28;
+              if (p.vx > 0 && p.x > viewW + p.size * 1.2) {
+                recyclePokemon(p);
+                continue;
+              }
+              if (p.vx < 0 && p.x < -p.size * 1.2) {
+                recyclePokemon(p);
+                continue;
+              }
+            }
+
+            // Avoid-Pokémon collision check
+            if (!p.bounced && hitCooldown <= 0 && dodgeZone.visible) {
+              const dist = Math.hypot(p.x - dodgeZone.x, p.y - dodgeZone.y);
+              const hitRadius = dodgeZone.radius + p.size * 0.32;
+              if (dist < hitRadius) {
+                p.bounced = true;
+                hitCooldown = 1.3;
+                shakeTimer = 0.28;
+                pokemonHits++;
+                playBonkSound();
+                spawnBonkBurst(p.x, p.y);
+
+                // Push the Pokémon away
+                p.vx = (p.x < dodgeZone.x ? -1 : 1) * 220;
+                if (p.mode === "descend") p.vy = -120;
+
+                if (grapesRemaining < TOTAL_GRAPES) {
+                  grapesRemaining++;
+                  showOopsToast("oops! avoid the pokémon! (+1 grape back)");
+                } else {
+                  showOopsToast("oops! avoid the pokémon!");
+                }
+              }
+            }
+
+            drawPokemonActor(p);
+          }
+        }
+      }
+
+      // 6. Sparkle & bonk particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.alpha -= pt.decay * dt;
+        if (pt.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // Button Handlers
+    makeWishBtn.addEventListener("click", async () => {
+      ensureAudio();
+      makeWishBtn.disabled = true;
+      coverStatus.classList.remove("error");
+      coverStatus.textContent = "starting camera & face tracker...";
+
+      try {
+        await Promise.all([
+          initCamera(),
+          initFaceTracker(),
+          preloadPokemonSprites()
+        ]);
+        makeWishBtn.disabled = false;
+        coverStatus.textContent = "open your mouth to eat 12 green grapes — and dodge the pokémon!";
+        startCountdownAndPlay();
+      } catch (err) {
+        console.error(err);
+        coverStatus.classList.add("error");
+        coverStatus.textContent = err && err.name === "NotAllowedError"
+          ? "camera permission was blocked — allow camera access and try again."
+          : "could not start camera — make sure you opened the https:// github pages link.";
+        makeWishBtn.disabled = false;
+      }
+    });
+
+    eatMoreBtn.addEventListener("click", () => {
+      ensureAudio();
+      startCountdownAndPlay();
+    });
+
+    backCoverBtn.addEventListener("click", () => {
+      clearCountdownTimers();
+      phase = "cover";
+      endOverlay.classList.remove("visible");
+      wishHeader.classList.remove("visible");
+      countdownText.style.display = "none";
+      oopsToast.classList.remove("show");
+      coverScreen.classList.remove("hidden");
+      renderCoverBunch();
+    });
+
+    // Preload Pokémon sprites immediately while user is on the cover screen
+    preloadPokemonSprites();
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
